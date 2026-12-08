@@ -1,0 +1,33 @@
+
+# Secrets
+.env
+.env.*
+
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Large datasets
+data/raw/
+data/interim/
+data/processed/
+data/external/
+
+# Model weights and training runs
+runs/
+*.pt
+*.onnx
+*.engine
+*.hef
+
+# Generated frontend exports
+frontend_data/
+
+# Temporary files
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoM-KIN | Live Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◈</span> GeoM-KIN <span class="sep">|</span> <span class="sub">Live Monitor</span></div>
+  <nav class="tabs">
+    <a href="#intelligence" data-view="intelligence"><b>01</b> Kiln Intelligence</a>
+    <a href="#map" data-view="map"><b>02</b> Live Environmental Map</a>
+    <a href="#simulator" data-view="simulator"><b>03</b> Scenario Simulator</a>
+    <a href="#command" data-view="command"><b>04</b> Inspection Command Centre</a>
+    <a href="#live" data-view="live"><b>05</b> Live Monitoring</a>
+  </nav>
+  <div class="mode" id="mode">MONITORING</div>
+  <div class="live" id="live" title="Live CPCB feed status"><span class="dot"></span><span id="live-t">STATIC</span></div>
+  <div class="stamps"><div id="stamp-data">Data —</div><div id="stamp-cpcb">CPCB —</div></div>
+  <button class="btn ghost" id="btn-refresh" title="Re-load the latest available CPCB snapshot">⟳ Refresh live data</button>
+</header>
+
+<main>
+  <!-- 01 -->
+  <section class="view" id="view-intelligence">
+    <div class="kpis" id="intel-kpis"></div>
+    <div class="grid2">
+      <div class="card"><div class="card-h">Technology mix <span class="prov" data-k="model"></span>
+        <span class="right"><label><input type="checkbox" id="intel-useLabel"> dataset labels</label></span></div><div id="ch-tech"></div></div>
+      <div class="card"><div class="card-h">Classification confidence <span class="prov" data-k="model"></span></div><div id="ch-conf"></div></div>
+      <div class="card"><div class="card-h">High-priority and moderate kilns by state <span class="prov" data-k="model"></span></div><div id="ch-state"></div></div>
+      <div class="card"><div class="card-h">Exposure vs risk (sample of 4,000 kilns; click a point) <span class="prov" data-k="model"></span></div><div id="ch-scatter"></div></div>
+    </div>
+    <div class="card"><div class="card-h">Model performance</div><div id="intel-models"></div></div>
+    <div class="grid2">
+      <div class="card"><div class="card-h">Data sources and provenance</div><div id="intel-sources"></div></div>
+      <div class="card"><div class="card-h">Emission factors and uncertainty</div><div id="intel-ef"></div></div>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section class="view" id="view-map">
+    <div class="mapwrap">
+      <div class="mapbox" id="map-main"></div>
+      <div class="panel floating left" id="map-panel">
+        <div class="panel-h">Layers</div>
+        <div class="row"><span>Basemap</span><select id="basemap">
+          <option value="sat">Satellite (Esri)</option><option value="dark">Dark (CARTO)</option><option value="vector">Vector outlines</option></select></div>
+        <label class="row"><input type="checkbox" id="ly-kilns" checked> Kilns, coloured by</label>
+        <select id="colorby" class="indent">
+          <option value="cat">Priority category</option><option value="tech">Technology</option>
+          <option value="unc">Uncertainty</option><option value="pop">Population within 2 km</option><option value="E">Expected emissions</option></select>
+        <div class="row"><span>Grid cells with kilns (~11 km) <span class="prov" data-k="model"></span></span></div>
+        <select id="ly-grid" class="indent"><option value="">Off</option><option value="hot">Hotspots (FDR 5%)</option><option value="E">Kiln emissions per cell</option><option value="nKilns">Kilns per cell</option></select>
+        <label class="row"><input type="checkbox" id="ly-zones" checked> 2 km kiln impact zones (people) <span class="prov" data-k="inventory"></span></label>
+        <label class="row"><input type="checkbox" id="ly-st" checked> CPCB stations <span class="prov" data-k="observed"></span></label>
+        <label class="row"><input type="checkbox" id="ly-cl"> Kiln clusters</label>
+        <div class="panel-h">Filters</div>
+        <div class="row"><span>State</span><select id="f-state"><option value="">All states</option></select></div>
+        <div class="row"><span>Technology</span><select id="f-tech"><option value="">All</option><option>CFCBK</option><option>FCBK</option><option>Zigzag</option></select></div>
+        <div class="row"><span>Category</span><select id="f-cat"><option value="">All</option></select></div>
+        <div class="row"><span>Uncertainty</span><select id="f-unc"><option value="">All</option><option value="high">High</option><option value="low">Low</option></select></div>
+        <label class="row"><input type="checkbox" id="f-hot"> Only kilns in hotspots</label>
+        <div class="count" id="map-count"></div>
+      </div>
+      <div class="legend floating" id="map-legend"></div>
+      <div class="note floating" id="map-note" hidden></div>
+      <div class="hover floating" id="map-hover" hidden></div>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section class="view" id="view-simulator">
+    <div class="sim">
+      <div class="panel" id="sim-panel">
+        <div class="panel-h">Simulation Control Panel</div>
+        <div class="presets" id="sim-presets">
+          <label><input type="radio" name="preset" value="baseline" checked> Baseline: current estimated conditions</label>
+          <label><input type="radio" name="preset" value="activity"> Increased kiln activity</label>
+          <label><input type="radio" name="preset" value="zigzag"> Zigzag conversion programme</label>
+          <label><input type="radio" name="preset" value="closures"> Kiln closures (click kilns on the map)</label>
+          <label><input type="radio" name="preset" value="custom"> Custom</label>
+        </div>
+        <div class="panel-h">Region</div>
+        <select id="sim-region">
+          <option value="all">All India</option><option value="states">Selected states</option>
+          <option value="cluster">A kiln cluster (click a kiln)</option><option value="rect">Rectangle (click 2 corners)</option>
+          <option value="circle">Circle (click the centre)</option></select>
+        <select id="sim-states" multiple size="5" hidden></select>
+        <div class="row" id="sim-circle-row" hidden><span>Radius km</span><input type="range" id="sim-radius" min="5" max="100" value="25"><b id="sim-radius-v">25</b></div>
+        <div class="hint" id="sim-region-hint"></div>
+        <div class="panel-h">Assumptions</div>
+        <div class="slider"><span>Zigzag conversion share</span><input type="range" id="s-conv" min="0" max="100" value="0"><b id="s-conv-v">0%</b></div>
+        <div class="slider"><span>Kiln activity</span><input type="range" id="s-act" min="0" max="300" value="100"><b id="s-act-v">100%</b></div>
+        <div class="slider"><span>Population exposure factor</span><input type="range" id="s-pop" min="50" max="200" value="100"><b id="s-pop-v">100%</b></div>
+        <div class="slider"><span>Emission factor scale</span><input type="range" id="s-ef" min="50" max="200" value="100"><b id="s-ef-v">100%</b></div>
+        <div class="panel-h">Risk weights</div>
+        <div class="slider"><span>Emissions</span><input type="range" id="w-e" min="0" max="100" value="40"><b id="w-e-v">40%</b></div>
+        <div class="slider"><span>Exposure</span><input type="range" id="w-p" min="0" max="100" value="40"><b id="w-p-v">40%</b></div>
+        <div class="slider"><span>Density</span><input type="range" id="w-d" min="0" max="100" value="20"><b id="w-d-v">20%</b></div>
+        <div class="summary" id="sim-summary"></div>
+        <div class="btns">
+          <button class="btn" id="sim-reset">Reset</button>
+          <button class="btn" id="sim-save">Save</button>
+          <button class="btn" id="sim-load">Load</button>
+          <button class="btn" id="sim-copy">Copy CSV</button>
+          <button class="btn primary" id="sim-demo">▶ Guided demo</button>
+        </div>
+        <div class="hint" id="sim-msg"></div>
+      </div>
+      <div class="mapwrap">
+        <div class="mapbox" id="map-sim"></div>
+        <div class="banner">SCENARIO: hypothetical assumptions, not a forecast or measurement</div>
+        <div class="floating legend" id="sim-legend"></div>
+        <label class="floating toggle"><input type="checkbox" id="sim-change"> Show change vs baseline</label>
+        <div class="demo floating" id="demo" hidden></div>
+      </div>
+      <div class="panel results" id="sim-results">
+        <div class="panel-h">Scenario results <span class="prov" data-k="scenario"></span></div>
+        <div class="kpis small" id="sim-kpis"></div>
+        <div id="sim-chart"></div>
+        <div class="panel-h">Biggest movers</div>
+        <div id="sim-movers"></div>
+        <div class="engine" id="sim-engine"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section class="view" id="view-command">
+    <div class="cmd">
+      <div class="panel tablepanel">
+        <div class="note-line">Ranking = Monte Carlo baseline (1,000 simulations). For what-if rankings use the Scenario Simulator.</div>
+        <div class="filters">
+          <input id="c-search" placeholder="Search kiln ID">
+          <select id="c-state"><option value="">All states</option></select>
+          <select id="c-cat"><option value="">All categories</option></select>
+          <select id="c-tech"><option value="">All technologies</option><option>CFCBK</option><option>FCBK</option><option>Zigzag</option></select>
+          <select id="c-unc"><option value="">Any uncertainty</option><option value="high">High</option><option value="low">Low</option></select>
+          <label><input type="checkbox" id="c-hot"> hotspot</label>
+          <label><input type="checkbox" id="c-ver"> needs verification</label>
+        </div>
+        <div class="tablebox"><table id="c-table"><thead></thead><tbody></tbody></table></div>
+        <div class="pager"><button class="btn" id="c-prev">‹</button><span id="c-page"></span><button class="btn" id="c-next">›</button>
+          <span class="grow"></span><input type="number" id="c-topn" value="20" min="1" max="500"><button class="btn" id="c-addtop">Add top N to plan</button></div>
+        <div class="card"><div class="card-h">High-priority kilns by state (click to filter)</div><div id="c-statechart"></div></div>
+      </div>
+      <div class="cmd-right">
+        <div class="mapwrap small"><div class="mapbox" id="map-cmd"></div></div>
+        <div class="panel plan">
+          <div class="panel-h">Inspection plan <span id="plan-n"></span></div>
+          <div id="plan-list"></div>
+          <div id="plan-tot"></div>
+          <div class="btns"><button class="btn" id="plan-copy">Copy CSV</button><button class="btn" id="plan-sheet">Field sheets</button><button class="btn" id="plan-clear">Clear</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- 05 -->
+  <section class="view" id="view-live">
+    <div class="lv-bar">
+      <span class="prov simulated" data-k="simulated"></span>
+      <b id="lv-clock">—</b>
+      <button class="btn" id="lv-play">❚❚ Pause</button>
+      <label>Speed <select id="lv-speed"><option value="1">1 sim-min / s</option><option value="5" selected>5 sim-min / s</option><option value="15">15 sim-min / s</option><option value="60">1 sim-hour / s</option></select></label>
+      <button class="btn" id="lv-inject" title="Start a combustion episode at the selected kiln">⚠ Inject episode at selected kiln</button>
+      <button class="btn ghost" id="lv-reset">Reset</button>
+      <span class="grow"></span>
+      <span class="muted" style="font-size:11.5px">Synthetic emission stream for prototyping: driven by each kiln's own annual estimate, not a measurement.</span>
+    </div>
+    <div class="kpis" id="lv-kpis"></div>
+    <div class="lv">
+      <div class="mapwrap"><div class="mapbox" id="map-live"></div><div class="legend floating" id="lv-legend"></div></div>
+      <div class="lv-right">
+        <div class="card"><div class="card-h">Live PM2.5 emission, all kilns (t/h) <span class="prov simulated" data-k="simulated"></span></div><div id="lv-chart"></div></div>
+        <div class="card"><div class="card-h">Most urgent now (click to open)</div><div class="tablebox short"><table class="tbl" id="lv-top"></table></div></div>
+        <div class="card"><div class="card-h">Alert feed</div><div id="lv-alerts" class="alerts"></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<aside class="drawer" id="drawer" hidden><button class="x" id="drawer-x" title="Close (Esc)">✕</button><div id="drawer-body"></div></aside>
+<div class="modal" id="modal" hidden><div class="modal-c"><button class="x" id="modal-x">✕</button><div id="modal-body"></div></div></div>
+<div class="loading" id="loading"><div class="spin"></div><div id="loading-t">Loading kiln data…</div></div>
+
+<footer><span id="disclaimer"></span> <span id="licences"></span></footer>
+
+<script src="engine.js"></script>
+<script src="map.js"></script>
+<script src="charts.js"></script>
+<script src="livesim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

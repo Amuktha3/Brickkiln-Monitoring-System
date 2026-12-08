@@ -1,0 +1,54 @@
+# GeoM-KIN environmental risk and inspection-priority configuration.
+# Every number here is a modelling choice - report it in the methodology and test it with the Monte Carlo step.
+
+scope: india                 # india = kilns inside India (geoBoundaries ADM1); all = every kiln in kiln_db
+class_source: predicted      # predicted = classifier probabilities (propagates uncertainty); label = dataset labels
+
+# ---- indicators
+exposure_radius_km: 2        # P_k = WorldPop population within this radius (also reported for 1 and 5 km)
+radii_km: [1, 2, 5]
+density_radius_km: 2         # D_k = number of other kilns within this radius
+pollutant: pm25              # pm25 | pm10 | so2 | nox  (APAD *_t_yr columns)
+fuel_scenario: coal          # coal | biomass | mean  (APAD provides both scenarios)
+
+# Emission factors (t/yr per kiln) are DERIVED FROM APAD at run time (median per technology).
+# APAD has no CFCBK class: null means "use the FCBK value" and the output flags it as an assumption.
+# Replace with a literature value (with citation) if you have one.
+emission_factor_override:
+  CFCBK: null
+ef_cv:                       # uncertainty (coefficient of variation) of each technology's emission factor
+  CFCBK: 0.5
+  FCBK: 0.3
+  Zigzag: 0.3
+
+# ---- environmental risk score  R_k = w_E*E_k + w_P*P_k + w_D*D_k  (each indicator as a percentile rank 0-1)
+weights:
+  emissions: 0.4
+  exposure: 0.4
+  density: 0.2
+
+# ---- area level
+grid_deg: 0.1                # hotspot grid cell (~11 km)
+cluster_eps_km: 1.0          # kilns closer than this are chained into a cluster
+cluster_min_kilns: 5
+cpcb_context_km: 25          # CPCB stations within this distance are reported as context (not used in R)
+
+# ---- Monte Carlo
+mc:
+  n_sims: 1000
+  seed: 0
+  pop_cv: 0.2                # WorldPop multiplicative uncertainty (lognormal)
+  ef_relative_cv:            # uncertainty of the technology RATIO (independent per technology). ef_cv above is
+    CFCBK: 0.25              # treated as shared - it scales all tonnes together and does not reorder kilns.
+    FCBK: 0.10               # 0.10 keeps Zigzag cleaner than FCBK in ~98% of draws; raise it as a sensitivity test
+    Zigzag: 0.10
+  ef_kiln_cv: 0.0            # kiln-to-kiln emission variation; 0 = none (APAD has no kiln-level data). Try 0.3 as a sensitivity run
+  weight_concentration: 50   # Dirichlet concentration around the weights (higher = more certain weights)
+  top_fraction: 0.10         # "high risk" = in the top 10% of kilns in a simulation
+
+# ---- inspection priority policy
+priority:
+  high_prob: 0.5             # P(in top fraction) >= this -> high environmental risk
+  moderate_prob: 0.2         # >= this -> moderate
+  uncertain_entropy: 0.6     # normalised predictive entropy above this (or abstain / OOD) -> high uncertainty
+  lambda_uncertainty: 0.5    # priority score = P_top + lambda * U * R_mean  (uncertainty only adds where risk exists)
